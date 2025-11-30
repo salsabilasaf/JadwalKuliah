@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Agenda Mahasiswa</title>
+    <link rel="stylesheet" href="style.css?v=2">
+</head>
+<body>
+
+<header>
+    <h1>Halo, Salsa 👋</h1>
+    <p>Selamat datang di Agenda Digital Mahasiswa</p>
+</header>
+
+<main>
+
+    <!-- FORM TAMBAH JADWAL -->
+    <section class="form-section">
+        <h2>Tambah Jadwal Kuliah</h2>
+
+        <form id="formJadwal" action="process.php" method="post">
+            <input type="hidden" name="add_jadwal" value="1">
+
+            <label>Mata Kuliah:</label>
+            <input type="text" name="mataKuliah" required>
+
+            <label>Hari:</label>
+            <input type="text" name="hari" required>
+
+            <label>Jam Mulai:</label>
+            <input type="time" name="jamMulai" required>
+
+            <label>Jam Selesai:</label>
+            <input type="time" name="jamSelesai" required>
+
+            <label>Ruangan:</label>
+            <input type="text" name="ruangan" required>
+
+            <label>Dosen Pengampu:</label>
+            <input type="text" name="dosen" required>
+
+            <label>Jumlah SKS:</label>
+            <input type="number" name="sks" min="1" max="6" required>
+
+            <button type="submit">Simpan Jadwal</button>
+        </form>
+    </section>
+
+    <!-- TABEL JADWAL -->
+    <section class="data-section">
+        <h2>Jadwal Kuliah</h2>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Mata Kuliah</th>
+                    <th>Hari</th>
+                    <th>Jam Mulai</th>
+                    <th>Jam Selesai</th>
+                    <th>Ruangan</th>
+                    <th>Dosen</th>
+                    <th>SKS</th>
+                    <th>Aksi</th>
+                </tr>
+            </thead>
+            <tbody id="jadwalTable"></tbody>
+        </table>
+
+        <p><strong>Jumlah SKS :</strong> <span id="totalSKS">0</span></p>
+    </section>
+
+    <!-- FORM TAMBAH TUGAS -->
+    <section class="form-section">
+        <h2>Tambah Tugas</h2>
+
+        <form id="formTugas" action="process.php" method="post">
+            <input type="hidden" name="add_tugas" value="1">
+
+            <input type="text" name="tugas" required>
+
+            <label>Deadline:</label>
+            <input type="datetime-local" name="deadline" required>
+
+            <button type="submit">Simpan Tugas</button>
+        </form>
+    </section>
+
+    <!-- DAFTAR TUGAS-->
+    <section class="data-section">
+        <h2>Daftar Tugas</h2>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Judul</th>
+                    <th>Deadline</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                </tr>
+            </thead>
+            <tbody id="tugasTable"></tbody>
+        </table>
+    </section>
+
+</main>
+
+<script>
+// ------------ LOAD DATA ------------
+function loadData() {
+    fetch("process.php?load=1")
+        .then(res => res.json())
+        .then(data => {
+            renderJadwal(data.schedules);
+            renderTugas(data.tasks);
+        });
+}
+
+loadData();
+
+// ------------ RENDER JADWAL ------------
+function renderJadwal(list) {
+    const tbody = document.getElementById("jadwalTable");
+    tbody.innerHTML = "";
+    let totalSKS = 0;
+
+    list.forEach((row, i) => {
+        totalSKS += parseInt(row.sks);
+
+        const tr = document.createElement("tr");
+
+        tr.innerHTML = `
+            <td>${row.mata_kuliah}</td>
+            <td>${row.hari}</td>
+            <td>${row.jam_mulai}</td>
+            <td>${row.jam_selesai}</td>
+            <td>${row.ruangan}</td>
+            <td>${row.dosen}</td>
+            <td>${row.sks}</td>
+            <td class="delete-button"></td>
+        `;
+
+        const btn = document.createElement("button");
+        btn.className = "btn-delete";
+        btn.innerText = "Hapus";
+        btn.addEventListener("click", () => hapusJadwal(i));
+
+        tr.querySelector(".delete-button").appendChild(btn);
+
+        tbody.appendChild(tr);
+    });
+
+    document.getElementById("totalSKS").innerText = totalSKS;
+}
+
+
+// ------------ RENDER TUGAS ------------
+function renderTugas(list) {
+    let tbody = document.getElementById("tugasTable");
+    tbody.innerHTML = "";
+
+    list.forEach((task, i) => {
+        const btn = task.status === "Belum Selesai"
+            ? `<button class="btn-status selesai" onclick="setSelesai(${i})">Selesai</button>`
+            : `<button class="btn-status batal" onclick="setBelum(${i})">Batalkan</button>`;
+
+        tbody.innerHTML += `
+            <tr>
+                <td>${task.judul}</td>
+                <td>${task.deadline}</td>
+                <td>${task.status}</td>
+                <td>${btn}</td>
+            </tr>
+        `;
+    });
+}
+
+// ------------ FORM JADWAL ------------
+document.getElementById("formJadwal").onsubmit = e => {
+    e.preventDefault();
+    let formData = new FormData(e.target);
+
+    fetch("process.php", { method:"POST", body:formData })
+        .then(() => loadData());
+};
+
+// ------------ FORM TUGAS ------------
+document.getElementById("formTugas").onsubmit = e => {
+    e.preventDefault();
+    let formData = new FormData(e.target);
+
+    fetch("process.php", { method:"POST", body:formData })
+        .then(() => loadData());
+};
+
+// ------------ AKSI BUTTON ------------
+function hapusJadwal(i) {
+    let fd = new FormData();
+    fd.append("hapus_jadwal", i);
+
+    fetch("process.php", { method:"POST", body:fd })
+        .then(() => loadData());
+}
+
+function setSelesai(i) {
+    let fd = new FormData();
+    fd.append("selesai", i);
+
+    fetch("process.php", { method:"POST", body:fd })
+        .then(() => loadData());
+}
+
+function setBelum(i) {
+    let fd = new FormData();
+    fd.append("batalkan", i);
+
+    fetch("process.php", { method:"POST", body:fd })
+        .then(() => loadData());
+}
+
+</script>
+
+</body>
+</html>
